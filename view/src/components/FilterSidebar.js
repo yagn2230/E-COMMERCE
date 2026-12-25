@@ -5,7 +5,7 @@ const FilterSidebar = ({
   categories, 
   brands, 
   filters, 
-  setFilters, 
+  updateFilter,
   handleFilterChange,
   handleResetFilters 
 }) => {
@@ -55,10 +55,7 @@ const FilterSidebar = ({
         <Select
           options={sortOptions}
           value={sortOptions.find(opt => opt.value === filters.sort)}
-          onChange={(selected) => setFilters(prev => ({
-            ...prev,
-            sort: selected.value
-          }))}
+          onChange={(selected) => updateFilter('sort', selected?.value || 'featured')}
           className="react-select-container"
           classNamePrefix="react-select"
           isSearchable={false}
@@ -71,10 +68,7 @@ const FilterSidebar = ({
         <Select
           options={[{ value: '', label: 'All Categories' }, ...categoryOptions]}
           value={categoryOptions.find(opt => opt.value === filters.category) || { value: '', label: 'All Categories' }}
-          onChange={(selected) => setFilters(prev => ({
-            ...prev,
-            category: selected.value
-          }))}
+          onChange={(selected) => updateFilter('category', selected?.value || '')}
           className="react-select-container"
           classNamePrefix="react-select"
           isSearchable={true}
@@ -88,10 +82,7 @@ const FilterSidebar = ({
         <Select
           options={[{ value: '', label: 'All Brands' }, ...brandOptions]}
           value={brandOptions.find(opt => opt.value === filters.brand) || { value: '', label: 'All Brands' }}
-          onChange={(selected) => setFilters(prev => ({
-            ...prev,
-            brand: selected.value
-          }))}
+          onChange={(selected) => updateFilter('brand', selected?.value || '')}
           className="react-select-container"
           classNamePrefix="react-select"
           isSearchable={true}
@@ -128,10 +119,7 @@ const FilterSidebar = ({
         <Select
           options={ratingOptions}
           value={ratingOptions.find(opt => opt.value === filters.rating) || ratingOptions[0]}
-          onChange={(selected) => setFilters(prev => ({
-            ...prev,
-            rating: selected.value
-          }))}
+          onChange={(selected) => updateFilter('rating', selected?.value || '')}
           className="react-select-container"
           classNamePrefix="react-select"
           isSearchable={false}

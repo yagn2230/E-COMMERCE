@@ -53,7 +53,7 @@ const SearchResults = () => {
     useEffect(() => {
         debouncedSearch(query);
         return () => debouncedSearch.cancel();
-    }, [query]);
+    }, [debouncedSearch, query]);
 
     const handleSortChange = (e) => {
         setSortOrder(e.target.value);

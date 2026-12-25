@@ -21,21 +21,20 @@ import About from './components/About';
 import OrderSummaryPage from './components/OrderSummaryPage';
 import CouponList from './components/CouponList';
 import { ToastContainer } from 'react-toastify';
+import OrderConfirmationPage from './components/OrderConfirmationPage';
+import StaticInfoPage from './components/StaticInfoPage';
+import AuthContext from './contexts/AuthContext';
 
+const API = process.env.REACT_APP_API_URL || 'https://e-commerce-server-yxxc.onrender.com';
 
 function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Coupon-related states
-  const [validCoupons, setValidCoupons] = useState([]);
-  const [appliedCoupon, setAppliedCoupon] = useState(null);
-  const [applyingCouponId, setApplyingCouponId] = useState(null);
-
   useEffect(() => {
     const checkSession = async () => {
       try {
-        const res = await fetch(`${process.env.REACT_APP_API_URL}/users/session`, {
+        const res = await fetch(`${API}/users/session`, {
           method: 'GET',
           credentials: 'include',
         });
@@ -48,38 +47,24 @@ function App() {
       }
     };
 
-    const fetchCoupons = async () => {
-      try {
-        const res = await fetch(`${process.env.REACT_APP_API_URL}/coupons`, {
-          method: 'GET',
-          credentials: 'include',
-        });
-        const data = await res.json();
-        if (res.ok) setValidCoupons(data.coupons || []);
-      } catch (err) {
-        console.error('Failed to fetch coupons', err);
-      }
-    };
-
     checkSession();
-    fetchCoupons();
   }, []);
 
-  const handleApplyCoupon = async (coupon) => {
-    setApplyingCouponId(coupon._id);
-    // simulate async apply logic
-    await new Promise((res) => setTimeout(res, 500));
-    setAppliedCoupon({ couponId: coupon._id, ...coupon });
-    setApplyingCouponId(null);
+  const handleLogin = async () => {
+    const res = await fetch(`${API}/users/session`, {
+      method: 'GET',
+      credentials: 'include',
+    });
+    const data = await res.json();
+    if (!res.ok || !data.user) {
+      throw new Error('Your session could not be confirmed. Please try logging in again.');
+    }
+    setUser(data.user);
   };
-
-  const handleRemoveCoupon = () => setAppliedCoupon(null);
-
-  const handleLogin = (userData) => setUser(userData);
 
   const handleLogout = async () => {
     try {
-      await fetch(`${process.env.REACT_APP_API_URL}/users/logout`, {
+      await fetch(`${API}/users/logout`, {
         method: 'POST',
         credentials: 'include',
       });
@@ -100,64 +85,48 @@ function App() {
   };
 
   return (
-    <Router>
-      <div className="min-h-screen font-sans bg-[#F8F0E5] flex flex-col items-center">
-        <Navbar user={user} handleLogout={handleLogout} />
+    <AuthContext.Provider value={user}>
+      <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <div className="min-h-screen font-sans bg-[#F8F0E5] flex flex-col items-center">
+          <Navbar user={user} handleLogout={handleLogout} />
           <ToastContainer position="top-right" autoClose={3000} />
 
-        <main className="w-full flex-grow">
-          <Routes>
-            {/* Public Routes */}
-          
-            <Route path="/" element={<Home />} />
-            <Route path="/shop" element={<GroupedCategoryProducts />} />
-            <Route path="/contact" element={<ContactPage />} />
-            <Route path="/about" element={<About />} />
-            <Route path="/collections" element={<Collection />} />
-            <Route path="/products/:slug" element={<ProductViewPage />} />
-            <Route path="/products/:category" element={<Collection />} />
-            <Route path="/search" element={<SearchResults />} />
-            <Route path="/wishlist" element={<WishlistPage />} />
-            <Route path="/cart" element={
-              <CartPage
-                validCoupons={validCoupons}
-                appliedCoupon={appliedCoupon}
-                applyingCouponId={applyingCouponId}
-                handleApplyCoupon={handleApplyCoupon}
-                handleRemoveCoupon={handleRemoveCoupon}
-              />
-            } />
-            <Route path="/checkout" element={<CheckoutPage />} />
-            <Route path="/coupon"  element ={<CouponList/>}/>
-            <Route path="/order-summery" element={<OrderSummaryPage/>}/>
-            <Route path="/orders" element={<MyOrders />} />
-            <Route path="/profile" element={<RequireAuth><UserProfile user={user} /></RequireAuth>} />
-            <Route path="/login" element={<Login onLogin={handleLogin} />} />
+          <main className="w-full flex-grow">
+            <Routes>
+              {/* Public Routes */}
+              <Route path="/" element={<Home />} />
+              <Route path="/shop" element={<GroupedCategoryProducts />} />
+              <Route path="/contact" element={<ContactPage />} />
+              <Route path="/about" element={<About />} />
+              <Route path="/collections" element={<Collection />} />
+              <Route path="/products/:slug" element={<ProductViewPage />} />
+              <Route path="/search" element={<SearchResults />} />
+              <Route path="/wishlist" element={<RequireAuth><WishlistPage /></RequireAuth>} />
+              <Route path="/cart" element={<RequireAuth><CartPage /></RequireAuth>} />
+              <Route path="/checkout" element={<RequireAuth><CheckoutPage /></RequireAuth>} />
+              <Route path="/coupon" element={<CouponList />} />
+              <Route path="/order-summery" element={<RequireAuth><OrderSummaryPage /></RequireAuth>} />
+              <Route path="/order-confirmation" element={<RequireAuth><OrderConfirmationPage /></RequireAuth>} />
+              <Route path="/orders" element={<RequireAuth><MyOrders /></RequireAuth>} />
+              <Route path="/profile" element={<RequireAuth><UserProfile user={user} /></RequireAuth>} />
+              <Route path="/login" element={<Login onLogin={handleLogin} />} />
+              <Route path="/register" element={<Login onLogin={handleLogin} initialRegister />} />
+              <Route path="/design-consultation" element={<StaticInfoPage type="consultation" />} />
+              <Route path="/terms" element={<StaticInfoPage type="terms" />} />
+              <Route path="/privacy" element={<StaticInfoPage type="privacy" />} />
 
-            {/* ✅ Coupons Route */}
-            {/* <Route
-              path="/coupons"
-              element={
-                <CouponList
-                  coupons={validCoupons}
-                  appliedCoupon={appliedCoupon}
-                  applyingCouponId={applyingCouponId}
-                  handleApplyCoupon={handleApplyCoupon}
-                />
-              }
-            /> */}
+              {/* Admin Panel */}
+              <Route path="/admin-panel" element={<RequireAdmin><AdminDashboard /></RequireAdmin>} />
 
-            {/* Admin Panel */}
-            <Route path="/admin-panel" element={<RequireAdmin><AdminDashboard /></RequireAdmin>} />
+              {/* Fallback */}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </main>
 
-            {/* Fallback */}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </main>
-
-        <Footer />
-      </div>
-    </Router>
+          <Footer />
+        </div>
+      </Router>
+    </AuthContext.Provider>
   );
 }
 

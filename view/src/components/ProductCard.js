@@ -33,14 +33,14 @@ const highlightText = (text, query) => {
 
 const ProductCard = ({ product, highlight }) => {
   const { wishlist, toggleWishlist } = useWishlist();
-  const { addToCart, cartItems } = useCart();
+  const { addToCart, cart } = useCart();
   const [isAdded, setIsAdded] = useState(false);
   const navigate = useNavigate();
 
   const isWishlisted = wishlist?.some(
     (item) => item.productId?._id === product._id
   );
-  const cartItem = cartItems?.find((item) => item.productId._id === product._id);
+  const cartItem = cart?.find((item) => item.productId?._id === product._id);
   const itemInCart = cartItem?.quantity || 0;
 
   const handleToggleWishlist = (e) => {
@@ -48,10 +48,16 @@ const ProductCard = ({ product, highlight }) => {
     toggleWishlist(product._id, isWishlisted);
   };
 
-  const handleAddToCart = (e) => {
+  const handleAddToCart = async (e) => {
     e.stopPropagation();
-    addToCart(product._id);
-    setIsAdded(true);
+    try {
+      await addToCart(product._id);
+      setIsAdded(true);
+    } catch (err) {
+      if (err.status === 401) {
+        navigate('/login');
+      }
+    }
   };
 
   useEffect(() => {

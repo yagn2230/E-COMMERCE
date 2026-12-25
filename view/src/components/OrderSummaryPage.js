@@ -18,11 +18,13 @@ const OrderSummaryPage = () => {
     appliedCoupon,
     discount,
     finalTotal,
+    fetchPublicCoupons,
     applyCoupon,
     removeCoupon,
   } = useCoupon();
 
   useEffect(() => {
+    fetchPublicCoupons();
     const savedItems = localStorage.getItem('cartItems');
 
     if (savedItems) {
@@ -35,7 +37,7 @@ const OrderSummaryPage = () => {
       );
       setSubtotal(calculatedSubtotal);
     }
-  }, []);
+  }, [fetchPublicCoupons]);
 
   const handleApplyCoupon = async (couponItem) => {
     const meetsMin = subtotal >= (couponItem.minPurchase || 0);

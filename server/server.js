@@ -1,13 +1,23 @@
 require("dotenv").config();
+const dns = require("dns");
 const express = require("express");
 const mongoose = require("mongoose");
 const session = require("express-session");
 const MongoStore = require("connect-mongo");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
+const applySessionCookiePolicy = require("./middleware/sessionCookiePolicy");
 
+// Force Node DNS to use public resolvers for SRV lookups if local resolver blocks them.
+dns.setServers(["8.8.8.8", "1.1.1.1"]);
+
+mongoose.set("strictQuery", false);
 
 const app = express();
+app.set("trust proxy", 1);
+if (!process.env.SESSION_SECRET) {
+  throw new Error("SESSION_SECRET must be configured before starting the server.");
+}
 
 // ✅ Allowed Origins
 const allowedOrigins = [
@@ -50,7 +60,7 @@ mongoose.connect(MONGO_URI, { useNewUrlParser: true, useUnifiedTopology: true })
 // ✅ Session Setup
 app.use(session({
   name: "connect.sid",
-  secret: process.env.SESSION_SECRET || "yoursecretkey",
+  secret: process.env.SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
   store: MongoStore.create({ mongoUrl: MONGO_URI }),
@@ -62,10 +72,13 @@ app.use(session({
   },
 }));
 
+app.use((req, res, next) => {
+  applySessionCookiePolicy(req);
+  next();
+});
+
 // ✅ Debug Middleware
 app.use((req, res, next) => {
-  console.log("🌍 Origin:", req.headers.origin);
-  console.log("🧠 Session ID:", req.sessionID);
   console.log("➡️ Request:", req.method, req.originalUrl);
   next();
 });

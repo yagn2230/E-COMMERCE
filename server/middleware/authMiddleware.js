@@ -1,17 +1,15 @@
 const User = require("../models/User");
 
 const authMiddleware = async (req, res, next) => {
-  console.log('Session:', req.session); // ✅ Still helpful
-
-  if (!req.session?.user) {
+  if (!req.session?.user?.id) {
     return res.status(401).json({ message: "Unauthorized" });
   }
 
   try {
-    const user = await User.findById(req.session.user.id); // 👈 Fetch user from DB
+    const user = await User.findById(req.session.user.id);
     if (!user) return res.status(401).json({ message: "User not found" });
 
-    req.user = user; // ✅ Attach user to request
+    req.user = user;
     next();
   } catch (err) {
     console.error("Auth error:", err);

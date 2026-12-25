@@ -7,7 +7,7 @@ const AdminOrders = () => {
 
   useEffect(() => {
     fetchAllOrders();
-  }, []);
+  }, [fetchAllOrders]);
 
   return (
     <div className="p-4">

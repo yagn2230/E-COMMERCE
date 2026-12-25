@@ -1,14 +1,39 @@
 const User = require('../models/User');
 const bcrypt = require("bcryptjs");
+const applySessionCookiePolicy = require('../middleware/sessionCookiePolicy');
 
 exports.createUser = async (req, res) => {
   try {
-    const { name, email, password, role } = req.body;
-    const newUser = new User({ name, email, password, role: role || "user" });
+    const { name, email, password } = req.body;
+    if (
+      typeof name !== 'string' ||
+      !name.trim() ||
+      typeof email !== 'string' ||
+      !email.trim() ||
+      typeof password !== 'string' ||
+      !password
+    ) {
+      return res.status(400).json({ message: 'Name, email, and password are required.' });
+    }
+    if (password.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters.' });
+    }
+    const normalizedEmail = email.trim().toLowerCase();
+    const existing = await User.findOne({ email: normalizedEmail });
+    if (existing) {
+      return res.status(409).json({ message: 'An account with this email already exists.' });
+    }
+    const newUser = new User({ name: name.trim(), email: normalizedEmail, password, role: 'user' });
     await newUser.save();
-    res.status(201).json(newUser);
+    res.status(201).json({
+      _id: newUser._id,
+      name: newUser.name,
+      email: newUser.email,
+      role: newUser.role,
+    });
   } catch (error) {
-    res.status(501).json({ message: "ERROR CREATING USER" });
+    console.error('Create user error:', error);
+    res.status(500).json({ message: 'Failed to create account.' });
   }
 };
 
@@ -16,46 +41,87 @@ exports.createUser = async (req, res) => {
 exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
-    console.log("📩 Incoming login request:", { email, password });
+    if (typeof email !== 'string' || typeof password !== 'string') {
+      return res.status(400).json({ message: 'Email and password are required.' });
+    }
 
-    const user = await User.findOne({ email });
-    console.log("🔎 Found user:", user);
+    const user = await User.findOne({ email: email.trim().toLowerCase() });
 
     if (!user) {
-      return res.status(400).json({ message: "No account found with this email" });
+      return res.status(401).json({ message: 'Invalid email or password.' });
     }
 
     const isMatch = await bcrypt.compare(password, user.password);
-    console.log("🔑 Password match:", isMatch);
 
     if (!isMatch) {
-      return res.status(400).json({ message: "Incorrect password" });
+      return res.status(401).json({ message: 'Invalid email or password.' });
     }
 
-    req.session.user = { id: user._id, email: user.email, role: user.role };
+    req.session.regenerate((regenerateError) => {
+      if (regenerateError) {
+        console.error('Failed to regenerate login session:', regenerateError);
+        return res.status(500).json({ message: 'Unable to start a session.' });
+      }
 
-    req.session.save(() => {
-      res.json({ message: "Login successful", user: req.session.user });
+      applySessionCookiePolicy(req);
+      req.session.user = { id: user._id, name: user.name, email: user.email, role: user.role };
+      req.session.save((saveError) => {
+        if (saveError) {
+          console.error('Failed to save login session:', saveError);
+          return res.status(500).json({ message: 'Unable to start a session.' });
+        }
+        res.json({ message: 'Login successful', user: req.session.user });
+      });
     });
 
   } catch (error) {
-    console.error("❌ Login error:", error);
-    res.status(500).json({ message: "Error logging in" });
+    console.error('Login error:', error);
+    res.status(500).json({ message: 'Error logging in.' });
   }
 };
 
 // Check Session
-exports.checkSession = (req, res) => {
-  if (req.session.user) {
-    return res.json({ user: req.session.user });
+exports.checkSession = async (req, res) => {
+  if (!req.session?.user?.id) {
+    return res.json({ user: null });
   }
-  res.status(401).json({ message: "No active session" });
+
+  try {
+    const user = await User.findById(req.session.user.id).select("_id name email role");
+    if (!user) {
+      req.session.destroy((error) => {
+        if (error) console.error("Failed to destroy stale session:", error);
+      });
+      return res.json({ user: null });
+    }
+
+    req.session.user = {
+      id: user._id.toString(),
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    };
+    return res.json({ user: req.session.user });
+  } catch (error) {
+    console.error("Session validation error:", error);
+    return res.status(500).json({ message: "Unable to validate session." });
+  }
 };
 
 // Logout User
 exports.logout = (req, res) => {
-  req.session.destroy(() => {
-    res.json({ message: "Logged out successfully" });
+  req.session.destroy((error) => {
+    if (error) {
+      console.error('Logout error:', error);
+      return res.status(500).json({ message: 'Unable to log out.' });
+    }
+    res.clearCookie('connect.sid', {
+      httpOnly: true,
+      secure: req.secure === true,
+      sameSite: req.secure === true ? 'none' : 'lax',
+      partitioned: req.secure === true,
+    });
+    res.json({ message: 'Logged out successfully' });
   });
 };
 

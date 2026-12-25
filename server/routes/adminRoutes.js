@@ -4,34 +4,29 @@ const router = express.Router();
 // Import controllers and middleware
 const adminController = require("../controllers/adminController");
 const analytics = require("../controllers/analyticsController"); // Ensure this exports the necessary functions
-const isAdmin = require("../middleware/isAdmin"); // Ensure this exports a function
-const authMiddleware = require("../middleware/authMiddleware"); // Ensure this exports a function
+const isAdmin = require("../middleware/isAdmin");
+const authMiddleware = require("../middleware/authMiddleware");
 
-// Admin dashboard welcome route
-router.get("/dashboard", isAdmin, adminController.getDashboard);
+router.use(authMiddleware, isAdmin);
 
 // User management
-router.get("/users", isAdmin, adminController.getAllUsers);
-router.get("/users/:id", isAdmin, adminController.getUserById);
-router.put("/users/:id", isAdmin, adminController.updateUser);
-router.delete("/users/:id", isAdmin, adminController.deleteUser);
+router.get("/dashboard", adminController.getDashboard);
+router.get("/users", adminController.getAllUsers);
+router.get("/users/:id", adminController.getUserById);
+router.put("/users/:id", adminController.updateUser);
+router.delete("/users/:id", adminController.deleteUser);
 
 // Product management
-router.post("/products", isAdmin, adminController.createProduct);
-router.get("/products", isAdmin, adminController.getAllProducts);
-router.get("/products/:id", isAdmin, adminController.getProductById);
-router.put("/products/:id", isAdmin, adminController.updateProduct);
-router.delete("/products/:id", isAdmin, adminController.deleteProduct);
+router.post("/products", adminController.createProduct);
+router.get("/products", adminController.getAllProducts);
+router.get("/products/:id", adminController.getProductById);
+router.put("/products/:id", adminController.updateProduct);
+router.delete("/products/:id", adminController.deleteProduct);
 
-//coupon management
-router.post('/coupon', isAdmin, adminController.createCoupon);
-router.get('/coupons', authMiddleware, isAdmin, adminController.getAllCoupons);
-router.delete('/coupon/:id', isAdmin, adminController.deleteCoupon);
+router.post('/coupon', adminController.createCoupon);
+router.get('/coupons', adminController.getAllCoupons);
+router.delete('/coupon/:id', adminController.deleteCoupon);
 
-//Sales report
-router.get('/analytics', isAdmin, analytics.getSalesAnalytics);
-
-
-
+router.get('/analytics', analytics.getSalesAnalytics);
 
 module.exports = router;

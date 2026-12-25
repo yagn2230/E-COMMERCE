@@ -2,11 +2,12 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import UserFrom from "./UserFrom"; // Adjust the import path as necessary
 
+const API = process.env.REACT_APP_API_URL || "https://e-commerce-server-yxxc.onrender.com";
 
-const Login = ({ onLogin }) => {
+const Login = ({ onLogin, initialRegister = false }) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [isRegistering, setIsRegistering] = useState(false);
+  const [isRegistering, setIsRegistering] = useState(initialRegister);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
@@ -18,7 +19,7 @@ const Login = ({ onLogin }) => {
 
     setLoading(true);
     try {
-      const res = await fetch(`${process.env.REACT_APP_API_URL}/users/login`, {
+      const res = await fetch(`${API}/users/login`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -26,14 +27,17 @@ const Login = ({ onLogin }) => {
       });
 
       const data = await res.json();
-      if (res.ok) {
-        onLogin(data.user);
-        navigate("/");
-      } else {
-        alert(data.message || "Invalid email or password.");
+      if (!res.ok) {
+        throw new Error(data.message || "Invalid email or password.");
       }
+      if (!data.user) {
+        throw new Error("Login response did not include a user.");
+      }
+
+      await onLogin(data.user);
+      navigate("/");
     } catch (err) {
-      alert("Login failed. Try again later.");
+      alert(err.message || "Login failed. Try again later.");
       console.error(err);
     } finally {
       setLoading(false);

@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from "react";
-import { FiShoppingCart, FiCheck, FiArrowRight } from "react-icons/fi";
+import { FiShoppingCart, FiCheck } from "react-icons/fi";
 import { FaStar, FaRegStar, FaStarHalfAlt } from "react-icons/fa";
+import { useNavigate } from "react-router-dom";
 import useCart from "../hooks/useCart";
-import { Link, useNavigate } from "react-router-dom";
 
 const formatPrice = (price) => {
   if (!price) return "₹0";
@@ -42,11 +42,10 @@ const renderRatingStars = (rating) => {
 };
 
 const ProductDetails = ({ product }) => {
+  const navigate = useNavigate();
   const [quantity, setQuantity] = useState(1);
   const [showAddedToCart, setShowAddedToCart] = useState(false);
   const { addToCart, error } = useCart();
-  const navigate = useNavigate();
-
   // Reset quantity when product changes
   useEffect(() => {
     setQuantity(1);
@@ -68,6 +67,10 @@ const ProductDetails = ({ product }) => {
       setShowAddedToCart(true);
       setTimeout(() => setShowAddedToCart(false), 3000);
     } catch (err) {
+      if (err.status === 401) {
+        navigate("/login");
+        return;
+      }
       console.error('Failed to add to cart:', err.message);
     }
   };

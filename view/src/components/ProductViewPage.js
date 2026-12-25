@@ -157,7 +157,7 @@ const ProductViewPage = () => {
       </div>
 
       <div className="mt-16 border-t border-gray-200 pt-12">
-        <h2 className="text-2xl font-bold text-gray-900 mb-8">You may also like</h2>
+        <h2 className="text-2xl font-bold text-gray-900 mb-8">Related Products</h2>
         <RelatedProducts productId={product._id} categoryId={product.category?._id} />
       </div>
 

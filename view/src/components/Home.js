@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BsTruck, BsShieldCheck, BsStars, BsArrowRight, BsArrowUpRight } from 'react-icons/bs';
-import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import { FaLeaf, FaHandsHelping } from 'react-icons/fa';
 import FeaturedProducts from './FeaturedProducts';
 import bed from '../assets/images/BedroomCollection.jpg'
@@ -40,22 +39,6 @@ const Home = () => {
       return () => clearInterval(interval);
     }
   }, [banners.length]);
-
-  const nextHero = () => {
-    setCurrentHeroIndex((prev) => (prev + 1) % banners.length);
-    setTimeout(() => {
-      document.querySelector('.hero-content').classList.remove('animate-fadeOut');
-      document.querySelector('.hero-content').classList.add('animate-fadeIn');
-    }, 100);
-  };
-
-  const prevHero = () => {
-    setCurrentHeroIndex((prev) => (prev - 1 + banners.length) % banners.length);
-    setTimeout(() => {
-      document.querySelector('.hero-content').classList.remove('animate-fadeOut');
-      document.querySelector('.hero-content').classList.add('animate-fadeIn');
-    }, 100);
-  };
 
   const hero = banners[currentHeroIndex] || {};
   const featured = banners.filter((_, index) => index !== currentHeroIndex);

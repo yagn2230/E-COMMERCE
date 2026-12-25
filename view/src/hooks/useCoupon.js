@@ -42,7 +42,7 @@ const useCoupon = () => {
   }, [appliedCoupon, discount, finalTotal]);
 
   // Public methods
-  const fetchPublicCoupons = async () => {
+  const fetchPublicCoupons = useCallback(async () => {
     try {
       const res = await fetch(`${API}/coupons`);
       const data = await res.json();
@@ -52,7 +52,7 @@ const useCoupon = () => {
     } catch (err) {
       setError('Failed to load public coupons');
     }
-  };
+  }, []);
 
   const applyCoupon = async (code, totalAmount) => {
     setAdminLoading(true);

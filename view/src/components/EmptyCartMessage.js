@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 
 const EmptyCartMessage = () => (
   <div className="text-center py-8 sm:py-16 bg-white rounded-lg shadow">

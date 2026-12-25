@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 
 const ChevronRight = () => (
   <svg
@@ -167,7 +167,7 @@ const AdminCategoryManager = () => {
 
   const API = process.env.REACT_APP_API_URL || "http://localhost:500";
 
-  const fetchCategories = async () => {
+  const fetchCategories = useCallback(async () => {
     setFetching(true);
     try {
       const res = await fetch(`${API}/categories`);
@@ -180,11 +180,11 @@ const AdminCategoryManager = () => {
     } finally {
       setFetching(false);
     }
-  };
+  }, [API]);
 
   useEffect(() => {
     fetchCategories();
-  }, []);
+  }, [fetchCategories]);
 
   const clearError = () => setError(null);
 

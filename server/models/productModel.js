@@ -7,6 +7,13 @@ const dimensionsSchema = new mongoose.Schema({
   depth: { type: Number, min: 0 }
 }, { _id: false });
 
+const reviewSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  username: { type: String, required: true, trim: true },
+  rating: { type: Number, required: true, min: 1, max: 5 },
+  comment: { type: String, required: true, trim: true },
+}, { timestamps: true });
+
 const productSchema = new mongoose.Schema({
   title: {
     type: String,
@@ -74,6 +81,17 @@ const productSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  originalPrice: {
+    amount: { type: Number, min: 0 }
+  },
+  freeShipping: {
+    type: Boolean,
+    default: false
+  },
+  isFeatured: {
+    type: Boolean,
+    default: false
+  },
   stock: {
     type: Number,
     default: 0,
@@ -97,6 +115,7 @@ const productSchema = new mongoose.Schema({
     default: 0,
     min: 0
   },
+  reviews: [reviewSchema],
   isActive: {
     type: Boolean,
     default: true

@@ -19,7 +19,7 @@ const CouponList = () => {
 
   useEffect(() => {
     fetchPublicCoupons();
-  }, []);
+  }, [fetchPublicCoupons]);
 
   const handleApply = async (coupon) => {
     const totalAmount = JSON.parse(localStorage.getItem('cartItems') || '[]').reduce(

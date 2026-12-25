@@ -5,7 +5,10 @@ const Product = require('../models/productModel');
 const addToCart = async (req, res) => {
   const userId = req.session.user?.id;
   const productId = req.params.productId;
-  const quantity = parseInt(req.body.quantity) || 1; // ✅ typo fixed from "quantcity" to "quantity"
+  const quantity = req.body.quantity === undefined ? 1 : req.body.quantity;
+  if (!Number.isInteger(quantity) || quantity < 1) {
+    return res.status(400).json({ message: 'Quantity must be a positive whole number.' });
+  }
 
   if (!userId) return res.status(401).json({ message: 'Unauthorized' });
 
@@ -20,6 +23,12 @@ const addToCart = async (req, res) => {
 
     const existingQuantity = existingItem ? existingItem.quantity : 0;
     const newTotalQuantity = existingQuantity + quantity;
+
+    if (newTotalQuantity < 1) {
+      user.cart = user.cart.filter(item => item.productId.toString() !== productId);
+      await user.save();
+      return res.status(200).json({ message: 'Product removed from cart' });
+    }
 
     if (newTotalQuantity > product.stock) {
       return res.status(400).json({
@@ -84,7 +93,9 @@ const updateCart = async (req, res) => {
   const { quantity } = req.body;
 
   if (!userId) return res.status(401).json({ message: 'Unauthorized' });
-  if (!quantity || quantity < 1) return res.status(400).json({ message: 'Quantity must be at least 1' });
+  if (!Number.isInteger(quantity) || quantity < 1) {
+    return res.status(400).json({ message: 'Quantity must be a positive whole number.' });
+  }
 
   try {
     const user = await User.findById(userId);
@@ -92,6 +103,12 @@ const updateCart = async (req, res) => {
 
     const item = user.cart.find(item => item.productId.toString() === productId);
     if (!item) return res.status(404).json({ message: 'Product not found in cart' });
+
+    const product = await Product.findById(productId);
+    if (!product) return res.status(404).json({ message: 'Product not found' });
+    if (quantity > product.stock) {
+      return res.status(400).json({ message: `Only ${product.stock} item(s) available.` });
+    }
 
     item.quantity = quantity;
     await user.save();

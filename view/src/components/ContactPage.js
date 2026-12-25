@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { 
   FiPhone, FiMapPin, FiSend, FiMessageSquare, 
-  FiTwitter, FiCheck, FiX, FiAlertCircle,
+  FiCheck, FiAlertCircle,
   FiInstagram, FiLinkedin, FiFacebook, FiYoutube, FiGithub, FiMail
 } from "react-icons/fi";
 import { FaWhatsapp } from "react-icons/fa";

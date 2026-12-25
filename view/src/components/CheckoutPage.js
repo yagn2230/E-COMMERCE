@@ -3,12 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import useOrder from '../hooks/useOrder';
 import useCart from '../hooks/useCart';
 import useShippingAddress from '../hooks/useShippingAddress';
-import { FiArrowLeft, FiCheck, FiEdit2, FiMapPin, FiCreditCard, FiShield } from 'react-icons/fi';
-import { MdLocalShipping, MdPayment } from 'react-icons/md';
+import { FiArrowLeft, FiCheck, FiEdit2, FiMapPin, FiShield } from 'react-icons/fi';
+import { MdLocalShipping } from 'react-icons/md';
+
+const API = process.env.REACT_APP_API_URL || 'https://e-commerce-server-yxxc.onrender.com';
+const FREE_SHIPPING_THRESHOLD = 5000;
 
 const CheckoutPage = () => {
   const navigate = useNavigate();
-  const { placeOrder, loading: orderLoading, error: orderError } = useOrder();
+  const { placeOrder, loading: orderLoading } = useOrder();
   const { clearCart } = useCart();
   const { address: savedAddress, fetchShippingAddress, updateShippingAddress } = useShippingAddress();
 
@@ -27,20 +30,14 @@ const CheckoutPage = () => {
 
   const [showForm, setShowForm] = useState(true);
   const [activeTab, setActiveTab] = useState('shipping');
-  const [cardDetails, setCardDetails] = useState({
-    cardNumber: '',
-    cardName: '',
-    expiry: '',
-    cvv: '',
-  });
-  const [upiId, setUpiId] = useState('');
   const [agreeTerms, setAgreeTerms] = useState(false);
+  const [validatingProducts, setValidatingProducts] = useState(false);
 
   const cartItems = JSON.parse(localStorage.getItem('cartItems')) || [];
   const totalAmount = Number(localStorage.getItem('totalAmount')) || 0;
   const coupon = JSON.parse(localStorage.getItem('coupon'));
-  const discount = coupon ? totalAmount * 0.1 : 0;
-  const shippingFee = totalAmount > 1000 ? 0 : 50;
+  const discount = Number(coupon?.discount || 0);
+  const shippingFee = totalAmount > FREE_SHIPPING_THRESHOLD ? 0 : 50;
   const finalTotal = totalAmount - discount + shippingFee;
 
   // Initialize form state based on saved address
@@ -66,20 +63,54 @@ const CheckoutPage = () => {
     }
   }, [savedAddress]);
 
-  useEffect(() => {
-    console.log("Saved address:", savedAddress); // Check if address is loaded
-  }, [savedAddress]);
-
-
   const handleChange = (field) => (e) => {
     setForm(prev => ({ ...prev, [field]: e.target.value }));
   };
 
-  const handleCardChange = (field) => (e) => {
-    setCardDetails(prev => ({ ...prev, [field]: e.target.value }));
+  const validateProductExistence = async () => {
+    if (cartItems.length === 0) return true;
+
+    setValidatingProducts(true);
+    try {
+      const productSlugs = cartItems
+        .map(item => item.productId?.slug)
+        .filter(slug => slug && typeof slug === 'string');
+
+      if (productSlugs.length !== cartItems.length) {
+        console.warn('Some cart items are missing product slugs');
+        alert('Some products in your cart have invalid data. Please refresh your cart.');
+        return false;
+      }
+
+      const validationPromises = productSlugs.map(async (slug) => {
+        try {
+          const res = await fetch(`${API}/products/${slug}`);
+          return res.ok;
+        } catch (error) {
+          console.error(`Error fetching product ${slug}:`, error);
+          return false;
+        }
+      });
+
+      const results = await Promise.all(validationPromises);
+      const allProductsExist = results.every(exists => exists);
+
+      if (!allProductsExist) {
+        alert('Some products in your cart are no longer available. Please review your cart.');
+        return false;
+      }
+
+      return true;
+    } catch (error) {
+      console.error('Error validating products:', error);
+      alert('Unable to verify product availability. Please try again.');
+      return false;
+    } finally {
+      setValidatingProducts(false);
+    }
   };
 
-  const validateForm = () => {
+  const validateForm = async () => {
     const requiredFields = ['firstName', 'lastName', 'address', 'city', 'state', 'postalCode', 'country', 'email', 'phone'];
     const hasEmpty = requiredFields.some(field => !form[field]?.trim());
 
@@ -93,20 +124,14 @@ const CheckoutPage = () => {
       return false;
     }
 
-    if (!agreeTerms) {
-      alert('Please agree to the terms and conditions.');
+    // Validate that all products still exist
+    const productsValid = await validateProductExistence();
+    if (!productsValid) {
       return false;
     }
 
-    if (form.paymentMethod === 'Credit/Debit Card') {
-      if (!cardDetails.cardNumber || !cardDetails.cardName || !cardDetails.expiry || !cardDetails.cvv) {
-        alert('Please enter complete card details.');
-        return false;
-      }
-    }
-
-    if (form.paymentMethod === 'UPI' && !upiId) {
-      alert('Please enter your UPI ID.');
+    if (!agreeTerms) {
+      alert('Please agree to the terms and conditions.');
       return false;
     }
 
@@ -114,7 +139,7 @@ const CheckoutPage = () => {
   };
 
   const handlePlaceOrder = async () => {
-    if (!validateForm()) return;
+    if (!(await validateForm())) return;
 
     const shippingAddress = {
       firstName: form.firstName,
@@ -132,17 +157,10 @@ const CheckoutPage = () => {
       // Always update address with current form values when placing order
       await updateShippingAddress(shippingAddress);
 
-      const paymentDetails = form.paymentMethod === 'Credit/Debit Card' ? {
-        cardLast4: cardDetails.cardNumber.slice(-4),
-        cardType: cardDetails.cardNumber.startsWith('4') ? 'Visa' : 'Mastercard',
-      } : form.paymentMethod === 'UPI' ? {
-        upiId: upiId,
-      } : null;
-
       const orderData = {
         products: cartItems.map(item => ({
-          productId: item._id,
-          price: item.price,
+          productId: item.productId._id,
+          price: item.productId?.price?.amount,
           quantity: item.quantity,
         })),
         customerName: `${form.firstName} ${form.lastName}`.trim(),
@@ -156,12 +174,8 @@ const CheckoutPage = () => {
         discount,
         shippingFee,
         paymentMethod: form.paymentMethod,
-        paymentDetails,
         discountCode: coupon?.code || null,
       };
-
-      console.log("Placing order with data:", orderData);
-      
 
       const result = await placeOrder(orderData);
       if (result) {
@@ -173,84 +187,6 @@ const CheckoutPage = () => {
       }
     } catch (err) {
       console.error('Error placing order:', err);
-    }
-  };
-
-  const renderPaymentMethod = () => {
-    switch (form.paymentMethod) {
-      case 'Credit/Debit Card':
-        return (
-          <div className="mt-4 space-y-3">
-            <div className="flex items-center gap-2 text-[#0F2C59]">
-              <FiCreditCard />
-              <span>Card Details</span>
-            </div>
-            <input
-              type="text"
-              placeholder="Card Number"
-              value={cardDetails.cardNumber}
-              onChange={handleCardChange('cardNumber')}
-              className="border px-3 py-2 rounded-md w-full"
-              maxLength="16"
-            />
-            <input
-              type="text"
-              placeholder="Name on Card"
-              value={cardDetails.cardName}
-              onChange={handleCardChange('cardName')}
-              className="border px-3 py-2 rounded-md w-full"
-            />
-            <div className="grid grid-cols-2 gap-3">
-              <input
-                type="text"
-                placeholder="MM/YY"
-                value={cardDetails.expiry}
-                onChange={handleCardChange('expiry')}
-                className="border px-3 py-2 rounded-md"
-              />
-              <input
-                type="text"
-                placeholder="CVV"
-                value={cardDetails.cvv}
-                onChange={handleCardChange('cvv')}
-                className="border px-3 py-2 rounded-md"
-                maxLength="3"
-              />
-            </div>
-          </div>
-        );
-      case 'UPI':
-        return (
-          <div className="mt-4 space-y-3">
-            <div className="flex items-center gap-2 text-[#0F2C59]">
-              <MdPayment />
-              <span>UPI ID</span>
-            </div>
-            <input
-              type="text"
-              placeholder="yourname@upi"
-              value={upiId}
-              onChange={(e) => setUpiId(e.target.value)}
-              className="border px-3 py-2 rounded-md w-full"
-            />
-          </div>
-        );
-      case 'Net Banking':
-        return (
-          <div className="mt-4">
-            <div className="flex items-center gap-2 text-[#0F2C59]">
-              <FiShield />
-              <span>You'll be redirected to your bank's secure payment gateway</span>
-            </div>
-          </div>
-        );
-      default:
-        return (
-          <div className="mt-4 flex items-center gap-2 text-[#0F2C59]">
-            <MdLocalShipping />
-            <span>Pay when you receive your order</span>
-          </div>
-        );
     }
   };
 
@@ -444,26 +380,13 @@ const CheckoutPage = () => {
               <>
                 <h2 className="text-lg font-medium text-[#0F2C59] mb-4">Payment Method</h2>
                 <div className="space-y-3">
-                  <div className="flex flex-col gap-2">
-                    {['Cash on Delivery', 'Credit/Debit Card', 'UPI', 'Net Banking'].map((method) => (
-                      <label key={method} className="flex items-center gap-3 p-3 border rounded-md hover:border-[#0F2C59] cursor-pointer">
-                        <input
-                          type="radio"
-                          name="paymentMethod"
-                          checked={form.paymentMethod === method}
-                          onChange={() => setForm(prev => ({ ...prev, paymentMethod: method }))}
-                          className="h-4 w-4 text-[#0F2C59]"
-                        />
-                        <span className="flex-1">{method}</span>
-                        {method === 'Credit/Debit Card' && <FiCreditCard />}
-                        {method === 'UPI' && <MdPayment />}
-                        {method === 'Net Banking' && <FiShield />}
-                        {method === 'Cash on Delivery' && <MdLocalShipping />}
-                      </label>
-                    ))}
+                  <div className="flex items-center gap-3 p-3 border rounded-md border-[#0F2C59]">
+                    <MdLocalShipping aria-hidden="true" />
+                    <span>Cash on Delivery</span>
                   </div>
-
-                  {renderPaymentMethod()}
+                  <p className="text-sm text-gray-600">
+                    Online payments are temporarily unavailable. You can pay when your order is delivered.
+                  </p>
                 </div>
               </>
             )}
@@ -482,10 +405,10 @@ const CheckoutPage = () => {
 
               <button
                 onClick={() => activeTab === 'shipping' ? setActiveTab('payment') : handlePlaceOrder()}
-                disabled={orderLoading}
+                disabled={orderLoading || validatingProducts}
                 className="px-6 py-2 bg-[#0F2C59] text-white rounded hover:bg-opacity-90 flex items-center justify-center gap-2"
               >
-                {orderLoading ? 'Processing...' : (
+                {(orderLoading || validatingProducts) ? (validatingProducts ? 'Validating products...' : 'Processing...') : (
                   activeTab === 'shipping' ? 'Continue to Payment' : (
                     <>
                       <FiCheck className="text-lg" /> Place Order
@@ -502,7 +425,7 @@ const CheckoutPage = () => {
               <h3 className="font-medium">Secure Checkout</h3>
             </div>
             <p className="text-sm text-gray-600">
-              Your information is protected by 256-bit SSL encryption. We don't store your payment details.
+              Your information is protected when you use the site over HTTPS. We don't store payment details.
             </p>
           </div>
 

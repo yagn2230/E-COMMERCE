@@ -1,8 +1,8 @@
-const { stat } = require("fs");
 const mongoose = require("mongoose");
 
 const orderSchema = new mongoose.Schema({
   user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+  requestId: { type: String, unique: true, sparse: true },
   products: [
     {
       product: { type: mongoose.Schema.Types.ObjectId, ref: "Product", required: true },
@@ -19,6 +19,10 @@ const orderSchema = new mongoose.Schema({
     country: String,
   },
   totalAmount: { type: Number, required: true },
+  subtotal: { type: Number, default: 0 },
+  discount: { type: Number, default: 0 },
+  shippingFee: { type: Number, default: 0 },
+  discountCode: { type: String, default: null },
   paymentMethod: { type: String, default: "Cash on Delivery" },
   paymentStatus: {
     type: String,

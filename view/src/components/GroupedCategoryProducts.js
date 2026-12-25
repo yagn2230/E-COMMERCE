@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { BsSliders } from 'react-icons/bs';
 import { FiX } from 'react-icons/fi';
@@ -30,19 +30,19 @@ const GroupedCategoryProducts = () => {
   };
 
   const [products, setProducts] = useState([]);
+  const productRequestId = useRef(0);
   const [filters, setFilters] = useState(initialFilters);
   const [loadingProducts, setLoadingProducts] = useState(true);
+  const [productsError, setProductsError] = useState(null);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [categories, setCategories] = useState([]);
-  const [banners, setBanners] = useState([]);
   const [brands, setBrands] = useState([]);
   const [pagination, setPagination] = useState({
     currentPage: parseInt(queryParams.get('page')) || 1,
     totalPages: 1,
     totalProducts: 0,
   });
-  const [loadingBanner, setLoadingBanner] = useState(true);
 
   // Fetch categories and brands
   const fetchCategories = async () => {
@@ -65,21 +65,6 @@ const GroupedCategoryProducts = () => {
     }
   };
 
-  // Fetch banner
-  const fetchBanner = async () => {
-    try {
-      const res = await fetch(`${API}/banners`);
-      const data = await res.json();
-      if (Array.isArray(data) && data.length > 0) {
-        setBanners(data);
-      }
-    } catch (err) {
-      console.error("Failed to fetch banner:", err);
-    } finally {
-      setLoadingBanner(false);
-    }
-  };
-
   // Update URL when filters or pagination changes
   useEffect(() => {
     const params = new URLSearchParams();
@@ -98,8 +83,10 @@ const GroupedCategoryProducts = () => {
   }, [filters, pagination.currentPage, navigate]);
 
   // Fetch products when filters or pagination changes
-  const fetchProducts = async () => {
+  const fetchProducts = useCallback(async () => {
+    const requestId = ++productRequestId.current;
     setLoadingProducts(true);
+    setProductsError(null);
     try {
       const params = new URLSearchParams({
         limit: PRODUCTS_PER_PAGE,
@@ -110,48 +97,64 @@ const GroupedCategoryProducts = () => {
       });
 
       const res = await fetch(`${API}/products?${params.toString()}`);
-      if (!res.ok) throw new Error('Failed to fetch products');
+      if (requestId !== productRequestId.current) return;
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.message || errorData.error || 'Failed to fetch products');
+      }
 
       const data = await res.json();
+      if (requestId !== productRequestId.current) return;
       const fetchedProducts = Array.isArray(data.products) ? data.products : [];
-      const totalCount = data.totalCount || fetchedProducts.length;
-      const totalPages = data.totalPages || Math.ceil(totalCount / PRODUCTS_PER_PAGE);
+      const totalCount = Number.isFinite(data.totalCount) ? data.totalCount : fetchedProducts.length;
+      const totalPages = Math.max(1, data.totalPages || Math.ceil(totalCount / PRODUCTS_PER_PAGE));
 
       setProducts(fetchedProducts);
+      setProductsError(null);
       setPagination(prev => ({
         ...prev,
         totalPages,
         totalProducts: totalCount
       }));
 
-      if (filters.category) {
-        const categoryObj = categories.find(c => c._id === filters.category);
-        setSelectedCategory(categoryObj?.name || null);
-      } else {
-        setSelectedCategory(null);
-      }
     } catch (error) {
+      if (requestId !== productRequestId.current) return;
       console.error(error);
       setProducts([]);
+      setProductsError(error.message || 'Unable to load products. Please try again.');
       setPagination(prev => ({ ...prev, totalPages: 1, totalProducts: 0 }));
     } finally {
-      setLoadingProducts(false);
+      if (requestId === productRequestId.current) setLoadingProducts(false);
     }
-  };
+  }, [filters, pagination.currentPage]);
 
   useEffect(() => {
     fetchCategories();
     fetchBrands();
-    fetchBanner();
   }, []);
 
   useEffect(() => {
     fetchProducts();
-  }, [filters, pagination.currentPage]);
+  }, [fetchProducts]);
+
+  useEffect(() => {
+    if (!filters.category) {
+      setSelectedCategory(null);
+      return;
+    }
+    const category = categories.find(item => item._id === filters.category);
+    if (category) setSelectedCategory(category.name);
+  }, [categories, filters.category]);
 
   const handlePageChange = useCallback((newPage) => {
+    if (newPage < 1 || newPage > pagination.totalPages) return;
     setPagination(prev => ({ ...prev, currentPage: newPage }));
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [pagination.totalPages]);
+
+  const updateFilter = useCallback((name, value) => {
+    setFilters(prev => ({ ...prev, [name]: value }));
+    setPagination(prev => ({ ...prev, currentPage: 1 }));
   }, []);
 
   const handleFilterChange = useCallback((e) => {
@@ -185,14 +188,6 @@ const GroupedCategoryProducts = () => {
   const handleProductClick = useCallback((product) => {
     navigate(`/product/${product._id}`);
   }, [navigate]);
-
-  if (loadingBanner) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[#f8f0e5]">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#0f2c59]"></div>
-      </div>
-    );
-  }
 
   return (
     <div className="bg-[#f8f0e5] min-h-screen">
@@ -228,7 +223,7 @@ const GroupedCategoryProducts = () => {
                     categories={categories}
                     brands={brands}
                     filters={filters}
-                    setFilters={setFilters}
+                    updateFilter={updateFilter}
                     handleFilterChange={handleFilterChange}
                     handleResetFilters={handleResetFilters}
                   />
@@ -244,7 +239,7 @@ const GroupedCategoryProducts = () => {
                 categories={categories}
                 brands={brands}
                 filters={filters}
-                setFilters={setFilters}
+                updateFilter={updateFilter}
                 handleFilterChange={handleFilterChange}
                 handleResetFilters={handleResetFilters}
               />
@@ -263,8 +258,7 @@ const GroupedCategoryProducts = () => {
               </button>
 
               <div className="text-sm text-gray-600" aria-live="polite">
-                Showing {(pagination.currentPage - 1) * PRODUCTS_PER_PAGE + 1}–
-                {Math.min(pagination.currentPage * PRODUCTS_PER_PAGE, pagination.totalProducts)} of {pagination.totalProducts} products
+                {pagination.totalProducts === 0 ? 'No products' : `Showing ${(pagination.currentPage - 1) * PRODUCTS_PER_PAGE + 1}–${Math.min(pagination.currentPage * PRODUCTS_PER_PAGE, pagination.totalProducts)} of ${pagination.totalProducts} products`}
               </div>
             </div>
 
@@ -274,6 +268,10 @@ const GroupedCategoryProducts = () => {
                 {[...Array(8)].map((_, i) => (
                   <div key={i} className="bg-white rounded-lg shadow animate-pulse h-64 sm:h-80"></div>
                 ))}
+              </div>
+            ) : productsError ? (
+              <div className="text-center py-12 bg-white rounded-lg shadow text-red-700" role="alert">
+                {productsError}
               </div>
             ) : products.length > 0 ? (
               <>

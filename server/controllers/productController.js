@@ -4,11 +4,18 @@ const Product = require('../models/productModel');
 // Get all products (populate category info)
 exports.getAllProducts = async (req, res) => {
     try {
-        const limit = parseInt(req.query.limit) || 20;
-        const page = parseInt(req.query.page) || 1;
-        const sort = req.query.sort === 'featured'
-            ? { isFeatured: -1, createdAt: -1 }
-            : { createdAt: -1 };
+        const parsedLimit = Number.parseInt(req.query.limit, 10);
+        const parsedPage = Number.parseInt(req.query.page, 10);
+        const limit = Number.isInteger(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 100) : 20;
+        const page = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+        const sortOptions = {
+            featured: { isFeatured: -1, createdAt: -1 },
+            price_asc: { 'price.amount': 1 },
+            price_desc: { 'price.amount': -1 },
+            rating_desc: { rating: -1 },
+            newest: { createdAt: -1 },
+        };
+        const sort = sortOptions[req.query.sort] || { createdAt: -1 };
 
         const skip = (page - 1) * limit;
 
@@ -20,9 +27,18 @@ exports.getAllProducts = async (req, res) => {
         }
 
         if (req.query.minPrice || req.query.maxPrice) {
-            filter.price = {};
-            if (req.query.minPrice) filter.price.$gte = Number(req.query.minPrice);
-            if (req.query.maxPrice) filter.price.$lte = Number(req.query.maxPrice);
+            const minPrice = req.query.minPrice === undefined ? undefined : Number(req.query.minPrice);
+            const maxPrice = req.query.maxPrice === undefined ? undefined : Number(req.query.maxPrice);
+            if (
+                (minPrice !== undefined && (!Number.isFinite(minPrice) || minPrice < 0)) ||
+                (maxPrice !== undefined && (!Number.isFinite(maxPrice) || maxPrice < 0)) ||
+                (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice)
+            ) {
+                return res.status(400).json({ message: 'Enter a valid price range.' });
+            }
+            filter['price.amount'] = {};
+            if (minPrice !== undefined) filter['price.amount'].$gte = minPrice;
+            if (maxPrice !== undefined) filter['price.amount'].$lte = maxPrice;
         }
 
         if (req.query.brand) {
@@ -31,6 +47,22 @@ exports.getAllProducts = async (req, res) => {
 
         if (req.query.inStock === 'true') {
             filter.stock = { $gt: 0 };
+        }
+
+        if (req.query.rating) {
+            const rating = Number(req.query.rating);
+            if (!Number.isFinite(rating) || rating < 0 || rating > 5) {
+                return res.status(400).json({ message: 'Rating must be between 0 and 5.' });
+            }
+            filter.rating = { $gte: rating };
+        }
+
+        if (req.query.onSale === 'true') {
+            filter.$expr = { $gt: ['$originalPrice.amount', '$price.amount'] };
+        }
+
+        if (req.query.freeShipping === 'true') {
+            filter.freeShipping = true;
         }
 
         const products = await Product.find(filter)
@@ -154,13 +186,17 @@ exports.getAllBrands = async (req, res) => {
 // Add a review to a product
 exports.addReview = async (req, res) => {
     try {
-        const { username, rating, comment } = req.body;
+        const { rating, comment } = req.body;
+        const numericRating = Number(rating);
 
-        if (!username || !rating || !comment) {
+        if (
+            !Number.isInteger(numericRating) ||
+            numericRating < 1 ||
+            numericRating > 5 ||
+            typeof comment !== 'string' ||
+            !comment.trim()
+        ) {
             return res.status(400).json({ message: 'All fields are required.' });
-        }
-        if (rating < 1 || rating > 5) {
-            return res.status(400).json({ message: 'Rating must be between 1 and 5.' });
         }
 
         const productId = req.params.productId;
@@ -173,8 +209,24 @@ exports.addReview = async (req, res) => {
             return res.status(404).json({ message: 'Product not found.' });
         }
 
-        const newReview = { username, rating, comment };
+        const existingReview = product.reviews.find(
+            review => review.userId?.toString() === req.user._id.toString()
+        );
+        if (existingReview) {
+            return res.status(409).json({ message: 'You have already reviewed this product.' });
+        }
+
+        const newReview = {
+            userId: req.user._id,
+            username: req.user.name,
+            rating: numericRating,
+            comment: comment.trim(),
+        };
         product.reviews.push(newReview);
+        product.reviewsCount = product.reviews.length;
+        product.rating = Number(
+            (product.reviews.reduce((sum, review) => sum + review.rating, 0) / product.reviews.length).toFixed(2)
+        );
 
         await product.save();
 

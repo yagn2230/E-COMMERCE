@@ -7,7 +7,7 @@ const MyOrders = () => {
 
   useEffect(() => {
     fetchUserOrders();
-  }, []);
+  }, [fetchUserOrders]);
 
   return (
     <div className="min-h-screen bg-[#F8F0E5] py-8 px-4 sm:px-6 lg:px-8">

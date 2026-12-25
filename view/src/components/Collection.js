@@ -8,16 +8,6 @@ import HorizontalProductScroll from "./HorizontalProductScroll";
 import collection from '../assets/images/collection.webp';
 import CategoryProducts from "./CategoryProducts";
 
-const formatPrice = (price) => {
-    if (!price) return "₹0";
-    return new Intl.NumberFormat('en-IN', {
-        style: 'currency',
-        currency: 'INR',
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 2
-    }).format(price.amount || 0).replace(/\.00$/, '');
-};
-
 const Collection = () => {
     const API = process.env.REACT_APP_API_URL || "https://e-commerce-server-yxxc.onrender.com";
     const navigate = useNavigate();
@@ -73,7 +63,7 @@ const Collection = () => {
             if (!res.ok) throw new Error(`Products fetch failed with status ${res.status}`);
 
             const data = await res.json();
-            const products = Array.isArray(data) ? data : [];
+            const products = Array.isArray(data) ? data : (Array.isArray(data.products) ? data.products : []);
 
             setState(prev => ({
                 ...prev,

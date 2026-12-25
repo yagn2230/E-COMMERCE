@@ -99,7 +99,7 @@ const HorizontalProductScroll = () => {
       }
     };
     fetchProducts();
-  }, []);
+  }, [API]);
 
   const ProductSkeleton = () => (
     <div className="w-[180px] h-[260px] sm:w-[220px] sm:h-[320px] md:w-[240px] md:h-[360px] lg:w-[280px] lg:h-[380px] bg-gray-200 animate-pulse rounded-xl shadow-md" />

@@ -1,52 +1,62 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+
+const API = process.env.REACT_APP_API_URL || 'https://e-commerce-server-yxxc.onrender.com';
+
+const createOrderRequestId = () => {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+};
 
 const useOrder = () => {
   const [loading, setLoading] = useState(false);
   const [orders, setOrders] = useState([]);
   const [error, setError] = useState(null);
+  const placingOrder = useRef(false);
+  const orderRequestId = useRef(null);
 
-  const API = process.env.REACT_APP_API_URL || 'https://e-commerce-server-yxxc.onrender.com';
-
-  // ✅ 1️⃣ Place Order (frontend only)
   const placeOrder = async (orderData) => {
-  try {
-    setLoading(true);
+    if (placingOrder.current) return;
+    placingOrder.current = true;
+    if (!orderRequestId.current) orderRequestId.current = createOrderRequestId();
 
-    console.log("📦 Sending orderData:", orderData);
+    try {
+      setLoading(true);
+      setError(null);
 
-    const res = await fetch(`${API}/orders/place-order`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(orderData),
-    });
-
-    const data = await res.json();
-
-    if (!res.ok) throw new Error(data.message || 'Failed to place order');
-
-    // ✅ Auto-save shipping address
-    if (orderData.shippingAddress) {
-      await fetch(`${API}/users/shipping-address`, {
-        method: 'PUT',
+      const res = await fetch(`${API}/orders/place-order`, {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify(orderData.shippingAddress),
+        body: JSON.stringify({ ...orderData, requestId: orderRequestId.current }),
       });
-    }
 
-    return data.order;
-  } catch (err) {
-    setError(err.message);
-    console.error("❌ placeOrder:", err.message);
-  } finally {
-    setLoading(false);
-  }
-};
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.message || 'Failed to place order');
+      }
+
+      orderRequestId.current = null;
+      return data.order;
+
+    } catch (err) {
+      console.error("❌ placeOrder:", err.message);
+      setError(err.message);
+
+      // 🔁 optional retry logic trigger
+      throw err; // allow caller to retry
+
+    } finally {
+      placingOrder.current = false;
+      setLoading(false);
+    }
+  };
 
 
   // ✅ 2️⃣ Fetch orders
-  const fetchUserOrders = async () => {
+  const fetchUserOrders = useCallback(async () => {
     try {
       setLoading(true);
       const res = await fetch(`${API}/orders/my-orders`, { credentials: 'include' });
@@ -59,7 +69,7 @@ const useOrder = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   // ✅ 3️⃣ Cancel Order
   const cancelOrder = async (orderId, cancelReason) => {
@@ -84,7 +94,7 @@ const useOrder = () => {
   };
 
   // ✅ 4️⃣ Admin - Get All Orders
-  const fetchAllOrders = async () => {
+  const fetchAllOrders = useCallback(async () => {
     try {
       setLoading(true);
       const res = await fetch(`${API}/orders/all`, { credentials: 'include' });
@@ -97,7 +107,7 @@ const useOrder = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   // ✅ 5️⃣ Admin - Update Order Status
   const updateOrderStatus = async (orderId, deliveryStatus) => {

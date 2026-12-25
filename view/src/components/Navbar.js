@@ -23,7 +23,7 @@ export default function Navbar({ user, handleLogout }) {
     const [showDropdown, setShowDropdown] = useState(false);
     const [isScrolled, setIsScrolled] = useState(false);
 
-    const { wishlist } = useWishlist();
+    const { wishlist } = useWishlist(user ? user.id : null);
     const { cart } = useCart();
 
     const wishlistCount = wishlist?.length || 0;
@@ -36,12 +36,14 @@ export default function Navbar({ user, handleLogout }) {
         if (!searchTerm.trim()) {
             setSearchResults([]);
             setSearchLoading(false);
+            setSearchError(null);
             return;
         }
         try {
             setSearchLoading(true);
             setSearchError(null);
             const res = await fetch(`${API}/products/search?q=${encodeURIComponent(searchTerm)}`);
+            if (!res.ok) throw new Error('Search request failed');
             const data = await res.json();
             if (Array.isArray(data)) {
                 setSearchResults(data);
@@ -49,6 +51,7 @@ export default function Navbar({ user, handleLogout }) {
                 throw new Error('Unexpected response');
             }
         } catch (err) {
+            setSearchResults([]);
             setSearchError('Failed to fetch search results');
         } finally {
             setSearchLoading(false);
@@ -62,7 +65,7 @@ export default function Navbar({ user, handleLogout }) {
             setSearchResults([]);
         }
         return () => debouncedSearch.cancel();
-    }, [searchQuery]);
+    }, [debouncedSearch, searchQuery]);
 
     useEffect(() => {
         const handleScroll = () => {
@@ -89,7 +92,7 @@ export default function Navbar({ user, handleLogout }) {
         >
             {/* Top Announcement Bar */}
             <div className="bg-[#0F2C59] text-white text-center py-1 px-2 text-xs sm:text-sm">
-                🚚 Free Shipping on Orders Over ₹10,000 | 🛋️ Book Free Design Consultation
+                🚚 Free Shipping on Orders Over ₹5,000 | 🛋️ Book Free Design Consultation
             </div>
 
             {/* Main Navigation */}
@@ -153,22 +156,32 @@ export default function Navbar({ user, handleLogout }) {
                             >
                                 <FontAwesomeIcon icon={faSearch} />
                             </button>
-                            {showDropdown && searchQuery && searchResults.length > 0 && (
-                                <ul className="absolute z-20 left-0 right-0 mt-1 bg-white border rounded-lg shadow max-h-60 overflow-y-auto">
-                                    {searchResults.slice(0, 5).map((product) => (
-                                        <li
-                                            key={product._id}
-                                            onMouseDown={() => {
-                                                navigate(`/products/${product.slug}`);
-                                                setShowDropdown(false);
-                                                setSearchQuery('');
-                                            }}
-                                            className="px-4 py-2 hover:bg-gray-100 cursor-pointer"
-                                        >
-                                            {product.title}
-                                        </li>
-                                    ))}
-                                </ul>
+                            {showDropdown && searchQuery && (
+                                <div className="absolute z-20 left-0 right-0 mt-1 bg-white border rounded-lg shadow max-h-60 overflow-y-auto">
+                                    {searchLoading ? (
+                                        <p className="px-4 py-2 text-sm text-gray-600">Searching...</p>
+                                    ) : searchError ? (
+                                        <p className="px-4 py-2 text-sm text-red-600">{searchError}</p>
+                                    ) : searchResults.length > 0 ? (
+                                        <ul>
+                                            {searchResults.slice(0, 5).map((product) => (
+                                                <li
+                                                    key={product._id}
+                                                    onMouseDown={() => {
+                                                        navigate(`/products/${product.slug}`);
+                                                        setShowDropdown(false);
+                                                        setSearchQuery('');
+                                                    }}
+                                                    className="px-4 py-2 hover:bg-gray-100 cursor-pointer"
+                                                >
+                                                    {product.title}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    ) : (
+                                        <p className="px-4 py-2 text-sm text-gray-600">No products found.</p>
+                                    )}
+                                </div>
                             )}
                         </form>
 

@@ -28,7 +28,7 @@ const Footer = () => {
               ].map((social, index) => (
                 <a 
                   key={index} 
-                  href="#" 
+                  href={index === 0 ? 'https://www.facebook.com/' : index === 1 ? 'https://www.instagram.com/' : index === 2 ? 'https://x.com/' : 'https://www.pinterest.com/'}
                   className={`rounded-full p-2 bg-gray-800 hover:bg-amber-200 hover:text-gray-900 transition-colors duration-300 shadow ${social.color}`}
                   aria-label={social.icon.type.name}
                 >

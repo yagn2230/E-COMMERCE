@@ -274,7 +274,7 @@ const About = () => {
                 ].map((social, index) => (
                   <a
                     key={index}
-                    href="#"
+                    href={social.name === 'Instagram' ? 'https://www.instagram.com/' : social.name === 'Facebook' ? 'https://www.facebook.com/' : social.name === 'Twitter' ? 'https://x.com/' : social.name === 'Pinterest' ? 'https://www.pinterest.com/' : 'https://www.whatsapp.com/'}
                     className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition-colors"
                     aria-label={social.name}
                   >

@@ -15,6 +15,9 @@ const AddProductModal = ({ onAdd, onUpdate, onClose, categories, product, loadin
     brand: "",
     priceAmount: "",
     priceCurrency: "USD",
+    originalPriceAmount: "",
+    freeShipping: false,
+    isFeatured: false,
     images: [""],
     category: "",
     material: "",
@@ -38,6 +41,9 @@ const AddProductModal = ({ onAdd, onUpdate, onClose, categories, product, loadin
         brand: product.brand || "",
         priceAmount: product.price?.amount?.toString() || "",
         priceCurrency: product.price?.currency || "USD",
+        originalPriceAmount: product.originalPrice?.amount?.toString() || "",
+        freeShipping: product.freeShipping || false,
+        isFeatured: product.isFeatured || false,
         images: product.images?.length ? [...product.images] : [""],
         category: product.category?._id || product.category || "",
         material: product.material || "",
@@ -59,6 +65,9 @@ const AddProductModal = ({ onAdd, onUpdate, onClose, categories, product, loadin
         brand: "",
         priceAmount: "",
         priceCurrency: "USD",
+        originalPriceAmount: "",
+        freeShipping: false,
+        isFeatured: false,
         images: [""],
         category: "",
         material: "",
@@ -136,6 +145,9 @@ const AddProductModal = ({ onAdd, onUpdate, onClose, categories, product, loadin
         amount: parseFloat(form.priceAmount),
         currency: form.priceCurrency,
       },
+      originalPrice: form.originalPriceAmount ? { amount: parseFloat(form.originalPriceAmount) } : undefined,
+      freeShipping: form.freeShipping,
+      isFeatured: form.isFeatured,
       images: form.images.filter(img => img.trim() !== ""),
       category: form.category,
       material: form.material.trim(),
@@ -261,6 +273,28 @@ const AddProductModal = ({ onAdd, onUpdate, onClose, categories, product, loadin
                     className="block w-full min-w-0 flex-1 rounded-none rounded-r-md border-gray-300 focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                   />
                 </div>
+              </div>
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-gray-700">Original Price (optional)</label>
+                <input
+                  type="number"
+                  name="originalPriceAmount"
+                  min="0"
+                  step="0.01"
+                  value={form.originalPriceAmount}
+                  onChange={handleChange}
+                  className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                  <input type="checkbox" name="freeShipping" checked={form.freeShipping} onChange={handleChange} />
+                  Free shipping
+                </label>
+                <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                  <input type="checkbox" name="isFeatured" checked={form.isFeatured} onChange={handleChange} />
+                  Featured product
+                </label>
               </div>
               <div className="space-y-2 md:col-span-2">
                 <label className="block text-sm font-medium text-gray-700">Description</label>
