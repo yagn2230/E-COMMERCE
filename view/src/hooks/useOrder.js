@@ -9,6 +9,10 @@ const createOrderRequestId = () => {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 };
 
+const isValidOrderRequestId = value => (
+  typeof value === 'string' && value.trim().length >= 8 && value.length <= 128
+);
+
 const useOrder = () => {
   const [loading, setLoading] = useState(false);
   const [orders, setOrders] = useState([]);
@@ -19,7 +23,10 @@ const useOrder = () => {
   const placeOrder = async (orderData) => {
     if (placingOrder.current) return;
     placingOrder.current = true;
-    if (!orderRequestId.current) orderRequestId.current = createOrderRequestId();
+    if (!isValidOrderRequestId(orderRequestId.current)) {
+      orderRequestId.current = createOrderRequestId();
+    }
+    const requestId = orderRequestId.current;
 
     try {
       setLoading(true);
@@ -27,15 +34,27 @@ const useOrder = () => {
 
       const res = await fetch(`${API}/orders/place-order`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': requestId,
+        },
         credentials: 'include',
-        body: JSON.stringify({ ...orderData, requestId: orderRequestId.current }),
+        body: JSON.stringify({ ...orderData, requestId }),
       });
 
-      const data = await res.json();
+      const responseBody = await res.text();
+      let data = null;
+      try {
+        data = JSON.parse(responseBody);
+      } catch {
+        // Non-JSON responses still need to report their HTTP status below.
+      }
 
       if (!res.ok) {
-        throw new Error(data.message || 'Failed to place order');
+        throw new Error(data?.message || data?.error || `Failed to place order (HTTP ${res.status})`);
+      }
+      if (!data?.order) {
+        throw new Error('Order service returned an invalid response.');
       }
 
       orderRequestId.current = null;

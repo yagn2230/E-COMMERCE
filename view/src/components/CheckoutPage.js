@@ -11,7 +11,7 @@ const FREE_SHIPPING_THRESHOLD = 5000;
 
 const CheckoutPage = () => {
   const navigate = useNavigate();
-  const { placeOrder, loading: orderLoading } = useOrder();
+  const { placeOrder, loading: orderLoading, error: orderError } = useOrder();
   const { clearCart } = useCart();
   const { address: savedAddress, fetchShippingAddress, updateShippingAddress } = useShippingAddress();
 
@@ -417,6 +417,12 @@ const CheckoutPage = () => {
                 )}
               </button>
             </div>
+
+            {orderError && (
+              <p role="alert" className="mt-4 text-sm text-red-700">
+                Order could not be placed: {orderError}
+              </p>
+            )}
           </div>
 
           <div className="bg-white rounded-lg shadow p-4">

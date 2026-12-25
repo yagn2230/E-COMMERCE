@@ -23,13 +23,19 @@ const roundMoney = amount => Math.round((amount + Number.EPSILON) * 100) / 100;
 exports.placeOrder = async (req, res) => {
   const decrementedStock = [];
   try {
-    const { products, shippingAddress, paymentMethod = "Cash on Delivery", discountCode, requestId } = req.body || {};
+    const { products, shippingAddress, paymentMethod = "Cash on Delivery", discountCode } = req.body || {};
+    const bodyRequestId = req.body?.requestId;
+    const headerRequestId = req.get?.("Idempotency-Key") || req.headers?.["idempotency-key"];
+    const isValidRequestId = value => (
+      typeof value === "string" && value.trim().length >= 8 && value.length <= 128
+    );
+    const requestId = isValidRequestId(bodyRequestId) ? bodyRequestId : headerRequestId;
 
     if (!req.user) {
       return res.status(401).json({ message: "User not authenticated" });
     }
 
-    if (typeof requestId !== "string" || requestId.trim().length < 8 || requestId.length > 128) {
+    if (!isValidRequestId(requestId)) {
       return res.status(400).json({ message: "A valid order request ID is required." });
     }
 

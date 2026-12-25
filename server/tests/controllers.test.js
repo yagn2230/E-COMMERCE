@@ -106,6 +106,26 @@ test('order placement rejects online payment methods without creating an order',
   }
 });
 
+test('order placement accepts a valid idempotency header when the body ID is invalid', async () => {
+  await withPatchedMethods(Order, {
+    findOne: async () => null,
+  }, async () => {
+    const res = response();
+    await orderController.placeOrder({
+      user: { _id: 'user-id' },
+      body: {
+        requestId: 'short',
+        paymentMethod: 'UPI',
+        products: [{ productId: 'product-id', quantity: 1 }],
+      },
+      get: name => name === 'Idempotency-Key' ? 'header-request-123' : undefined,
+    }, res);
+
+    assert.equal(res.statusCode, 501);
+    assert.equal(res.body.message, 'Online payments are not available yet. Please choose Cash on Delivery.');
+  });
+});
+
 test('order placement recalculates price and shipping on the server', async () => {
   const productId = '64b000000000000000000001';
   const product = {

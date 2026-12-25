@@ -405,7 +405,7 @@ Owner / status:
 |---|---|---|
 | React production build | Pass with warnings | ESLint warnings are cleared; third-party React Datepicker source-map, stale Browserslist data, and dependency deprecation warnings remain |
 | Frontend Jest | 3 suites / 4 tests passed | Includes checks for session-verified login and no protected requests while signed out |
-| Backend regression tests | 11 passed | Covers anonymous session checks, HTTPS/local cookie flags, role handling, payment rejection, server-calculated totals/shipping, order retry, stock rollback, auth middleware coverage, cancellation, and status validation |
+| Backend regression tests | 12 passed | Covers anonymous session checks, HTTPS/local cookie flags, order idempotency headers, role handling, payment rejection, server-calculated totals/shipping, order retry, stock rollback, auth middleware coverage, cancellation, and status validation |
 | Server syntax check | Pass for all changed backend JavaScript | Does not validate live DB/API runtime behavior |
 | Product filter query smoke check | Pass | Mocked query confirmed nested `price.amount` range and ascending sort |
 | Manual end-to-end | Not Run | Requires valid test account, running services, and browser session |
